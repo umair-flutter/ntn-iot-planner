@@ -9,9 +9,27 @@ It answers three questions:
 2. **How late will my data arrive?** Store-and-forward delay modelling (uplink pass, then ground-station contact).
 3. **How long will my battery last, and how small must my messages be?** Payload and power budgeting.
 
-> **Status: Phase 7 of 8.** The public planner and payload designer work without an account.
-> Signed-in users get organisations, devices, HTTP and MQTT ingest, a device simulator, a
-> live fleet dashboard, alerts and CSV export.
+> **Status: all 8 phases done.** The public planner and payload designer work without an
+> account. Signed-in users get organisations, devices, HTTP and MQTT ingest, a device
+> simulator, a live fleet dashboard, alerts and CSV export.
+
+## One-command demo
+
+```bash
+docker compose up --build
+```
+
+Open http://127.0.0.1:5173 and sign in as `demo@example.com` / `ntn-demo-password`
+(development only; change with `DEMO_EMAIL` / `DEMO_PASSWORD`, skip with `DEMO=false`).
+You get "Demo organisation (simulated data)" with 6 **simulated** devices, 3 days of
+history and live data. Satellites come from CelesTrak, or from a bundled CelesTrak snapshot
+when offline. Ground stations are labelled examples.
+
+![Fleet dashboard](docs/images/dashboard-light.png)
+![Device page: measured delay vs model, contacts, values](docs/images/device-detail.png)
+
+Production on one server: see [docs/deployment.md](docs/deployment.md). Architecture:
+[docs/architecture.md](docs/architecture.md).
 
 ![Planner (light theme)](docs/images/planner-light.png)
 
@@ -190,7 +208,7 @@ docs/       architecture, delay model, accuracy report
 5. ✅ Payload designer and C/Python/TypeScript code generation
 6. ✅ Fleet: auth, organisations, devices, HTTP + MQTT ingest, simulator, TimescaleDB readings
 7. ✅ Dashboard: live map, charts, freshness, delay histogram, alerts, CSV export
-8. Polish: docs, screenshots, one-command demo, VPS deployment guide
+8. ✅ Polish: docs, screenshots, one-command demo, VPS deployment guide
 
 ## Data honesty
 

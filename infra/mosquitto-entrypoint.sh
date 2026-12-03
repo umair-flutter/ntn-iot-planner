@@ -11,4 +11,12 @@ if [ ! -f "$CFG" ]; then
   chown mosquitto:mosquitto "$CFG"
   chmod 600 "$CFG"
 fi
-exec /docker-entrypoint.sh mosquitto -c /mosquitto/config/mosquitto.conf
+# TLS certificates (production): copied from the read-only mount so the mosquitto user
+# can read the key whatever the host file ownership is. Restart after renewing them.
+if [ -d /mosquitto/certs-in ]; then
+  mkdir -p /mosquitto/certs
+  cp /mosquitto/certs-in/fullchain.pem /mosquitto/certs-in/privkey.pem /mosquitto/certs/
+  chown mosquitto:mosquitto /mosquitto/certs/*.pem
+  chmod 600 /mosquitto/certs/privkey.pem
+fi
+exec /docker-entrypoint.sh mosquitto -c "${MOSQUITTO_CONF:-/mosquitto/config/mosquitto.conf}"

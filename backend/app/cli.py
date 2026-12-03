@@ -7,12 +7,15 @@ python -m app.cli add-from-celestrak sateliot --search SATELIOT
 python -m app.cli add-from-celestrak iss --catnr 25544
 python -m app.cli upload-tles my-test-sats path/to/file.tle
 python -m app.cli refresh-tles
+python -m app.cli demo            # demo organisation with simulated devices (not production)
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import secrets
 import sys
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -21,6 +24,7 @@ from typing import Any
 
 from sqlalchemy import select
 
+from app.core.config import get_settings
 from app.models import (
     Constellation,
     GroundStation,
@@ -152,6 +156,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("constellation")
     p.add_argument("file", type=Path)
     sub.add_parser("refresh-tles", help="fetch new TLEs for all CelesTrak satellites now")
+    p = sub.add_parser("demo", help="seed examples plus a demo organisation with simulated devices")
+    p.add_argument("--email", default=os.environ.get("DEMO_EMAIL", "demo@example.com"))
+    p.add_argument("--devices", type=int, default=6)
     args = parser.parse_args(argv)
 
     if args.cmd == "seed-ground-stations":
@@ -215,6 +222,29 @@ def main(argv: list[str] | None = None) -> int:
             return await _store(res, args.constellation, records, TleSource.UPLOAD)
 
         _print(run(_upload))
+
+    elif args.cmd == "demo":
+        from app.demo import seed_demo
+
+        if get_settings().is_production:
+            raise SystemExit("refusing to seed demo data with ENVIRONMENT=production")
+        password = os.environ.get("DEMO_PASSWORD") or secrets.token_urlsafe(12)
+
+        async def _demo(res: Resources) -> dict[str, Any]:
+            await seed_examples(res)
+            out = asdict(
+                await seed_demo(
+                    res.session, res.celestrak,
+                    email=args.email, password=password, devices=args.devices,
+                )
+            )  # fmt: skip
+            if out["created_user"]:
+                out["password"] = password
+            else:
+                out["note"] = "the demo user already existed; its password is unchanged"
+            return out
+
+        _print(run(_demo))
 
     elif args.cmd == "refresh-tles":
 

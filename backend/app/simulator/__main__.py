@@ -16,6 +16,7 @@ import random
 import uuid
 
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import MemoryCache, RedisCache, _redis_client
 from app.core.config import get_settings
@@ -51,43 +52,47 @@ def _provider() -> SimulatedProvider:
 
 
 async def add_devices(
-    org_id: uuid.UUID, count: int, constellation: str, schema: str, interval_s: int
+    session: AsyncSession,
+    org_id: uuid.UUID,
+    count: int,
+    constellation: str,
+    schema: str,
+    interval_s: int,
 ) -> list[str]:
-    async with get_sessionmaker()() as session:
-        c = await get_constellation(session, constellation)
-        if c is None:
-            raise SystemExit(f"constellation {constellation!r} not found")
-        sch = await session.scalar(
-            select(PayloadSchemaRecord.id).where(PayloadSchemaRecord.name == schema)
-        )
-        rnd = random.Random(str(org_id))  # noqa: S311 - jitter for example sites only
-        names = []
-        for i in range(count):
-            site, lat, lon = SITES[i % len(SITES)]
-            name = f"sim-{i + 1:02d} {site}"
-            if await session.scalar(
-                select(Device.id).where(Device.organisation_id == org_id, Device.name == name)
-            ):
-                continue
-            key = new_api_key()
-            session.add(
-                Device(
-                    organisation_id=org_id,
-                    name=name,
-                    description="Simulated device (orbit model, example ground stations).",
-                    api_key_prefix=key.prefix,
-                    api_key_hash=key.hash,
-                    payload_schema_id=sch,
-                    constellation_id=c.id,
-                    latitude=round(lat + rnd.uniform(-0.5, 0.5), 4),
-                    longitude=round(lon + rnd.uniform(-0.5, 0.5), 4),
-                    reporting_interval_s=interval_s,
-                    battery_capacity_mah=3400,
-                    is_simulated=True,
-                )
+    c = await get_constellation(session, constellation)
+    if c is None:
+        raise SystemExit(f"constellation {constellation!r} not found")
+    sch = await session.scalar(
+        select(PayloadSchemaRecord.id).where(PayloadSchemaRecord.name == schema)
+    )
+    rnd = random.Random(str(org_id))  # noqa: S311 - jitter for example sites only
+    names = []
+    for i in range(count):
+        site, lat, lon = SITES[i % len(SITES)]
+        name = f"sim-{i + 1:02d} {site}"
+        if await session.scalar(
+            select(Device.id).where(Device.organisation_id == org_id, Device.name == name)
+        ):
+            continue
+        key = new_api_key()
+        session.add(
+            Device(
+                organisation_id=org_id,
+                name=name,
+                description="Simulated device (orbit model, example ground stations).",
+                api_key_prefix=key.prefix,
+                api_key_hash=key.hash,
+                payload_schema_id=sch,
+                constellation_id=c.id,
+                latitude=round(lat + rnd.uniform(-0.5, 0.5), 4),
+                longitude=round(lon + rnd.uniform(-0.5, 0.5), 4),
+                reporting_interval_s=interval_s,
+                battery_capacity_mah=3400,
+                is_simulated=True,
             )
-            names.append(name)
-        await session.commit()
+        )
+        names.append(name)
+    await session.commit()
     return names
 
 
@@ -103,9 +108,15 @@ async def main_async(args: argparse.Namespace) -> None:
         )
         await sim.run()
     elif args.cmd == "add-devices":
-        names = await add_devices(
-            uuid.UUID(args.org_id), args.count, args.constellation, args.schema, args.interval
-        )
+        async with get_sessionmaker()() as session:
+            names = await add_devices(
+                session,
+                uuid.UUID(args.org_id),
+                args.count,
+                args.constellation,
+                args.schema,
+                args.interval,
+            )
         print(json.dumps({"added": names}, indent=2))
 
 

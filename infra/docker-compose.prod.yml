@@ -1,0 +1,155 @@
+# Production stack for a single server. See docs/deployment.md.
+#   cp infra/.env.prod.example .env    # fill in every value
+#   docker compose -f infra/docker-compose.prod.yml --env-file .env up -d --build
+# Published ports: 80/443 (Caddy: web app, API, HTTPS certificates) and 8883 (MQTT over
+# TLS). The database, Redis, the API and MQTT 1883 are reachable only inside Docker.
+
+name: ntn-iot-planner-prod
+
+x-backend-env: &backend-env
+  ENVIRONMENT: production
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-ntn}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-ntn}
+  REDIS_URL: redis://redis:6379/0
+  MQTT_HOST: mqtt
+  MQTT_PORT: "1883"
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (32+ random characters)}
+  MQTT_ADMIN_PASSWORD: ${MQTT_ADMIN_PASSWORD:?set MQTT_ADMIN_PASSWORD}
+  MQTT_INGEST_PASSWORD: ${MQTT_INGEST_PASSWORD:?set MQTT_INGEST_PASSWORD}
+  PUBLIC_BASE_URL: https://${SITE_ADDRESS:?set SITE_ADDRESS}
+  CORS_ORIGINS: '["https://${SITE_ADDRESS}"]'
+  ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
+  ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+  TLE_REFRESH_HOURS: ${TLE_REFRESH_HOURS:-6}
+  TLE_STALE_DAYS: ${TLE_STALE_DAYS:-3}
+  PAYLOAD_MAX_BYTES: ${PAYLOAD_MAX_BYTES:-}
+  ALERT_EVAL_SECONDS: ${ALERT_EVAL_SECONDS:-60}
+  WEBHOOK_ALLOW_PRIVATE: "false"
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:-NTN IoT Planner <noreply@example.org>}
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  db:
+    <<: *restart
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ntn}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-ntn}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    <<: *restart
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+
+  mqtt:
+    <<: *restart
+    image: eclipse-mosquitto:2
+    environment:
+      MQTT_ADMIN_PASSWORD: ${MQTT_ADMIN_PASSWORD:?set MQTT_ADMIN_PASSWORD}
+      MOSQUITTO_CONF: /mosquitto/config/mosquitto.prod.conf
+    entrypoint: ["/bin/sh", "/mosquitto-entrypoint.sh"]
+    ports:
+      - "8883:8883"
+    volumes:
+      - ./mosquitto.prod.conf:/mosquitto/config/mosquitto.prod.conf:ro
+      - ./mosquitto-entrypoint.sh:/mosquitto-entrypoint.sh:ro
+      - ./certs:/mosquitto/certs-in:ro
+      - mqtt-data:/mosquitto/data
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 1883"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+
+  api:
+    <<: *restart
+    build: ../backend
+    environment: *backend-env
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    # Only Caddy can reach this port, so forwarded client addresses can be trusted.
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+             --proxy-headers --forwarded-allow-ips='*'"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/live')"]
+      interval: 15s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    <<: *restart
+    build: ../backend
+    environment: *backend-env
+    depends_on:
+      api: { condition: service_healthy }
+    command: celery -A app.workers.celery_app worker --beat --loglevel=INFO
+
+  mqtt-ingest:
+    <<: *restart
+    build: ../backend
+    environment: *backend-env
+    depends_on:
+      api: { condition: service_healthy }
+      mqtt: { condition: service_healthy }
+    command: python -m app.mqtt_ingest
+
+  web:
+    <<: *restart
+    build:
+      context: ../frontend
+      target: prod
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    depends_on:
+      api: { condition: service_healthy }
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+  # Optional: simulated devices (labelled as such everywhere). Start with
+  #   docker compose -f infra/docker-compose.prod.yml --profile simulator up -d
+  simulator:
+    <<: *restart
+    profiles: ["simulator"]
+    build: ../backend
+    environment: *backend-env
+    depends_on:
+      api: { condition: service_healthy }
+    command: python -m app.simulator run --api-url http://api:8000
+
+volumes:
+  db-data:
+  redis-data:
+  mqtt-data:
+  caddy-data:
+  caddy-config:

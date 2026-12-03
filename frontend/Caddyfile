@@ -1,0 +1,37 @@
+# Production web server: HTTPS (automatic certificates), the single-page app, and a
+# reverse proxy to the API. SITE_ADDRESS is the public host name, e.g. ntn.example.org.
+{
+	email {$ACME_EMAIL}
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# API and its OpenAPI document. Caddy replaces any client-sent X-Forwarded-For with
+	# the real client address, which the API uses for rate limiting.
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	# Swagger UI loads its assets from a CDN, so it gets no strict CSP.
+	handle /docs* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$MAP_TILE_ORIGIN:https://tiles.openfreemap.org}; connect-src 'self' {$MAP_TILE_ORIGIN:https://tiles.openfreemap.org}; worker-src 'self'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

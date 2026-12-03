@@ -37,3 +37,6 @@ Thumbs.db
 /data/
 frontend/playwright-report/
 frontend/test-results/
+
+# MQTT TLS certificates
+infra/certs/*.pem

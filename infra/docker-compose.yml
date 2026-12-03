@@ -121,6 +121,22 @@ services:
     volumes:
       - ../backend/app:/app/app
 
+  # One-command demo: example data plus a demo organisation ("Demo organisation
+  # (simulated data)") with simulated devices. Sign in as DEMO_EMAIL / DEMO_PASSWORD.
+  # Set DEMO=false to skip. Idempotent; refuses to run with ENVIRONMENT=production.
+  demo-seed:
+    build: ../backend
+    environment:
+      <<: *backend-env
+      DEMO: ${DEMO:-true}
+      DEMO_EMAIL: ${DEMO_EMAIL:-demo@example.com}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-ntn-demo-password}
+    depends_on:
+      api: { condition: service_healthy }
+    command: >
+      sh -c 'if [ "$$DEMO" = "false" ]; then echo "demo disabled"; else python -m app.cli demo; fi'
+    restart: "no"
+
   # Sends readings for devices marked is_simulated (and only those), through the real
   # HTTP and MQTT ingest. Idle when there are none.
   simulator:
@@ -129,13 +145,16 @@ services:
     depends_on:
       api: { condition: service_healthy }
       mqtt: { condition: service_healthy }
+      demo-seed: { condition: service_completed_successfully }
     command: python -m app.simulator run --api-url http://api:8000 --backfill-days 3
     restart: unless-stopped
     volumes:
       - ../backend/app:/app/app
 
   web:
-    build: ../frontend
+    build:
+      context: ../frontend
+      target: dev
     environment:
       VITE_API_PROXY_TARGET: http://api:8000
       VITE_USE_POLLING: "1"

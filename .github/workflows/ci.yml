@@ -85,3 +85,10 @@ jobs:
         run: docker compose config --quiet
       - name: Build images
         run: docker compose build
+      - name: Validate production compose file
+        run: >
+          SITE_ADDRESS=ci.example.org ACME_EMAIL=ci@example.org POSTGRES_PASSWORD=x
+          JWT_SECRET=x MQTT_ADMIN_PASSWORD=x MQTT_INGEST_PASSWORD=x
+          docker compose -f infra/docker-compose.prod.yml config --quiet
+      - name: Build production web image
+        run: docker build --target prod frontend

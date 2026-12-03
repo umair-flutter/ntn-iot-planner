@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Device, GroundStation, PositionsResponse } from '../../api/types';
 import { freshness, FRESHNESS_LABEL } from '../../lib/freshness';
 import { circleRing, footprintRadiusKm } from '../../lib/geo';
+import { loadMapLibre, type MapLibre } from '../../lib/maplibre';
 import { useTheme } from '../../lib/theme';
 import { TOKENS } from '../../viz/palette';
 
-type MapLibre = typeof import('maplibre-gl');
 type GeoJSON = import('geojson').FeatureCollection;
 
 const STYLE_URL =
@@ -93,8 +93,7 @@ export function FleetMap({ devices, stations, positions, onSelectDevice }: Fleet
     let cancelled = false;
     (async () => {
       try {
-        const lib = await import('maplibre-gl');
-        await import('maplibre-gl/dist/maplibre-gl.css');
+        const lib = await loadMapLibre();
         if (cancelled || !container.current) return;
         libRef.current = lib;
         const map = new lib.Map({

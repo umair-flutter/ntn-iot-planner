@@ -87,7 +87,7 @@ export function DelayHistogram({
   const bins = useMemo(() => delayHistogram(measuredS, modelledS ?? []), [measuredS, modelledS]);
   const option = useCallback(
     (t: VizTokens): EChartsOption => ({
-      grid: { left: 48, right: 16, top: 40, bottom: 48 },
+      grid: { left: 48, right: 16, top: 68, bottom: 48 },
       legend: { top: 0, left: 0, textStyle: { color: t.textSecondary }, itemGap: 16 },
       tooltip: {
         ...tooltipStyle(t),
@@ -176,8 +176,8 @@ export function DelaySummaryTable({
       <th scope="row" className="py-1 pr-4 text-left font-medium">
         {name}
       </th>
-      <td className="py-1 pr-4 tabular-nums">{formatDuration(a)}</td>
-      <td className="py-1 tabular-nums">{p ? formatDuration(b) : '–'}</td>
+      <td className="py-1 pr-4 whitespace-nowrap tabular-nums">{formatDuration(a)}</td>
+      <td className="py-1 whitespace-nowrap tabular-nums">{p ? formatDuration(b) : '–'}</td>
     </tr>
   );
   return (

@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { GroundStation } from '../../api/types';
-
-// MapLibre is loaded on demand: it is large and needs WebGL.
-type MapLibre = typeof import('maplibre-gl');
-
+import { loadMapLibre, type MapLibre } from '../../lib/maplibre';
 const STYLE_URL =
   import.meta.env.VITE_MAP_STYLE_URL ?? 'https://tiles.openfreemap.org/styles/positron';
 
@@ -32,8 +29,7 @@ export function LocationMap({ lat, lon, stations, onPick }: Props) {
     let cancelled = false;
     (async () => {
       try {
-        const lib = await import('maplibre-gl');
-        await import('maplibre-gl/dist/maplibre-gl.css');
+        const lib = await loadMapLibre();
         if (cancelled || !container.current) return;
         libRef.current = lib;
         const map = new lib.Map({
