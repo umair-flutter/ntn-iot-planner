@@ -1,0 +1,95 @@
+# Local development stack. Start from the repo root with:  docker compose up --build
+# Values come from ../.env (copy infra/.env.example). Every value has a dev default,
+# so the stack also starts without a .env file. Never use these defaults in production.
+
+name: ntn-iot-planner
+
+x-backend-env: &backend-env
+  ENVIRONMENT: ${ENVIRONMENT:-development}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-ntn}:${POSTGRES_PASSWORD:-ntn_dev_password}@db:5432/${POSTGRES_DB:-ntn}
+  REDIS_URL: redis://redis:6379/0
+  MQTT_HOST: mqtt
+  MQTT_PORT: "1883"
+  JWT_SECRET: ${JWT_SECRET:-}
+  CORS_ORIGINS: '["http://localhost:5173"]'
+  TLE_REFRESH_HOURS: ${TLE_REFRESH_HOURS:-6}
+  TLE_STALE_DAYS: ${TLE_STALE_DAYS:-3}
+
+services:
+  db:
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ntn}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ntn_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-ntn}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    ports:
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+  api:
+    build: ../backend
+    environment: *backend-env
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/app"
+    volumes:
+      - ../backend/app:/app/app
+      - ../backend/alembic:/app/alembic
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/live')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    build: ../backend
+    environment: *backend-env
+    depends_on:
+      api: { condition: service_healthy }  # api applies migrations first
+    command: celery -A app.workers.celery_app worker --beat --loglevel=INFO
+    volumes:
+      - ../backend/app:/app/app
+
+  web:
+    build: ../frontend
+    environment:
+      VITE_API_PROXY_TARGET: http://api:8000
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - api
+    volumes:
+      - ../frontend/src:/app/src
+      - ../frontend/index.html:/app/index.html
+
+volumes:
+  db-data:

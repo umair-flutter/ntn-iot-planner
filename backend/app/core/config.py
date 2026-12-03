@@ -1,0 +1,66 @@
+"""Application settings, read only from environment variables (or a local .env file).
+
+Secrets are never hard-coded. In development a random JWT secret is generated at
+start-up when none is provided, so `docker compose up` works out of the box; in
+production a missing secret is a hard error.
+"""
+
+from __future__ import annotations
+
+import secrets
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+Environment = Literal["development", "test", "production"]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    app_name: str = "NTN IoT Planner"
+    environment: Environment = "development"
+    log_level: str = "INFO"
+    api_prefix: str = "/api/v1"
+
+    # psycopg 3 driver works for both the async app engine and sync Alembic/Celery.
+    # 127.0.0.1, not "localhost": Compose binds ports to IPv4 loopback only, and on some
+    # systems "localhost" resolves to ::1 first, which stalls until a timeout.
+    database_url: str = "postgresql+psycopg://ntn:ntn_dev_password@127.0.0.1:5432/ntn"
+    redis_url: str = "redis://127.0.0.1:6379/0"
+    mqtt_host: str = "127.0.0.1"
+    mqtt_port: int = 1883
+
+    jwt_secret: SecretStr | None = None
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+
+    # Orbit data (used from Phase 2 on). CelesTrak asks clients not to over-poll.
+    celestrak_base_url: str = "https://celestrak.org/NORAD/elements/gp.php"
+    tle_refresh_hours: int = Field(default=6, ge=1, le=72)
+    tle_stale_days: float = Field(default=3.0, gt=0)
+
+    @model_validator(mode="after")
+    def _secrets(self) -> Settings:
+        if self.jwt_secret is None or not self.jwt_secret.get_secret_value():
+            if self.environment == "production":
+                raise ValueError("JWT_SECRET must be set when ENVIRONMENT=production")
+            self.jwt_secret = SecretStr(secrets.token_urlsafe(48))
+        elif self.environment == "production" and len(self.jwt_secret.get_secret_value()) < 32:
+            raise ValueError("JWT_SECRET must be at least 32 characters in production")
+        return self
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

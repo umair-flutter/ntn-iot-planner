@@ -1,0 +1,4 @@
+@import 'tailwindcss';
+
+/* Dark mode follows a `dark` class on <html> (toggle added with the planner UI). */
+@custom-variant dark (&:where(.dark, .dark *));
