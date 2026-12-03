@@ -9,8 +9,9 @@ It answers three questions:
 2. **How late will my data arrive?** Store-and-forward delay modelling (uplink pass, then ground-station contact).
 3. **How long will my battery last, and how small must my messages be?** Payload and power budgeting.
 
-> **Status: Phase 6 of 8.** The public planner and payload designer work without an account.
-> Signed-in users get organisations, devices, HTTP and MQTT ingest and a device simulator.
+> **Status: Phase 7 of 8.** The public planner and payload designer work without an account.
+> Signed-in users get organisations, devices, HTTP and MQTT ingest, a device simulator, a
+> live fleet dashboard, alerts and CSV export.
 
 ![Planner (light theme)](docs/images/planner-light.png)
 
@@ -74,6 +75,26 @@ It answers three questions:
   with a `SimulatedProvider` that delivers each measurement at the next predicted
   satellite pass plus ground-station contact (from the same delay model as the planner).
   It sends through the real HTTP and MQTT paths. No real operator API is used or imitated.
+- **Fleet dashboard** (`/app/<org>`): freshness counts, open alerts and a live map with
+  device markers (shape + text for fresh / late / stale / no data), satellite positions
+  updated every 10 s with their ground tracks for the next 90 minutes, and ground-station
+  coverage circles (where a satellite at the constellation's altitude is above the
+  station's minimum elevation). `GET /api/v1/constellations/{id}/positions`.
+- **Device page:** a chart per value, the measured delivery delay as a histogram next to
+  the model's prediction for the same place and period (median, p90, worst), the contact
+  Gantt (passes over the device and over each ground station) and the latest readings.
+  Times in local time or UTC.
+- **Freshness:** "fresh" allows the reporting interval plus 12 h, because store-and-forward
+  data arrives in bursts hours apart; "late" up to twice that; then "stale".
+- **Alerts:** value thresholds, battery low, no data, and delivery delay worse than the
+  model predicts (median over 24 h vs the modelled p90 times a factor). The worker checks
+  every minute; an alert notifies once when it opens and once when it clears, by email
+  and/or webhook (JSON, `X-NTN-Signature: sha256=<HMAC>` with the rule's secret, no
+  redirects, private addresses refused unless `WEBHOOK_ALLOW_PRIVATE=true`). Simulated
+  devices are labelled in every notification.
+- **CSV export:** `GET /api/v1/orgs/{org}/readings.csv?device_id=&start=&end=` (default the
+  last 7 days), one column per value, a `simulated` column, UTC times, and spreadsheet
+  formula injection neutralised.
 
 ## Try it
 
@@ -168,7 +189,7 @@ docs/       architecture, delay model, accuracy report
 4. ✅ Public planner UI with shareable URLs
 5. ✅ Payload designer and C/Python/TypeScript code generation
 6. ✅ Fleet: auth, organisations, devices, HTTP + MQTT ingest, simulator, TimescaleDB readings
-7. Dashboard: live map, charts, freshness, delay histogram, alerts, CSV export
+7. ✅ Dashboard: live map, charts, freshness, delay histogram, alerts, CSV export
 8. Polish: docs, screenshots, one-command demo, VPS deployment guide
 
 ## Data honesty

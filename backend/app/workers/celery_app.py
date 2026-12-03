@@ -35,5 +35,10 @@ celery_app.conf.update(
             # A missed run is simply skipped: the next one fetches the same data.
             "options": {"expires": settings.tle_refresh_hours * 3600 - 60},
         },
+        "evaluate-alerts": {
+            "task": "alerts.evaluate",
+            "schedule": schedule(run_every=settings.alert_eval_seconds),
+            "options": {"expires": settings.alert_eval_seconds},
+        },
     },
 )

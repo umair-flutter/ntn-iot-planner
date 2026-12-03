@@ -1,5 +1,6 @@
 """Import every model here so Alembic autogenerate sees the full metadata."""
 
+from app.models.alert import AlertEvent, AlertKind, AlertRule
 from app.models.auth import Invitation, Membership, RefreshToken, Role, User
 from app.models.base import Base
 from app.models.device import Device, Reading
@@ -10,6 +11,9 @@ from app.models.organisation import Organisation
 from app.models.payload_schema import PayloadSchemaRecord
 
 __all__ = [
+    "AlertEvent",
+    "AlertKind",
+    "AlertRule",
     "Base",
     "Constellation",
     "Device",

@@ -1,6 +1,7 @@
 import { NavLink, Outlet, Route, Routes, useNavigate } from 'react-router';
 
 import { useAuth } from './auth/AuthContext';
+import { AlertsPage } from './features/fleet/AlertsPage';
 import { DashboardPage } from './features/fleet/DashboardPage';
 import { DeviceDetailPage } from './features/fleet/DeviceDetailPage';
 import { DevicesPage } from './features/fleet/DevicesPage';
@@ -103,6 +104,7 @@ export function App() {
             <Route index element={<DashboardPage />} />
             <Route path="devices" element={<DevicesPage />} />
             <Route path="devices/:deviceId" element={<DeviceDetailPage />} />
+            <Route path="alerts" element={<AlertsPage />} />
             <Route path="members" element={<MembersPage />} />
           </Route>
         </Route>

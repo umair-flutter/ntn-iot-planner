@@ -270,3 +270,67 @@ export interface PayloadSchemaRecord {
   is_example: boolean;
   packed_bytes: number;
 }
+
+// ---------- live map, alerts ----------
+
+export interface SatellitePosition {
+  satellite_id: string;
+  name: string;
+  norad_id: number;
+  latitude: number;
+  longitude: number;
+  altitude_km: number;
+  tle_epoch: string;
+  track: [number, number][][];
+}
+
+export interface PositionsResponse {
+  at: string;
+  track_minutes: number;
+  satellites: SatellitePosition[];
+}
+
+export type AlertKind = 'threshold' | 'no_data' | 'delay' | 'battery_low';
+export type AlertOperator = '>' | '>=' | '<' | '<=';
+
+export interface AlertRuleInput {
+  name: string;
+  kind: AlertKind;
+  device_id: string | null;
+  field: string | null;
+  operator: AlertOperator | null;
+  threshold: number | null;
+  email_to: string[];
+  webhook_url: string | null;
+  enabled: boolean;
+}
+
+export interface AlertRule extends AlertRuleInput {
+  id: string;
+  organisation_id: string;
+  webhook_secret: string | null;
+  created_at: string;
+}
+
+export interface AlertEvent {
+  id: string;
+  rule_id: string;
+  rule_name: string;
+  device_id: string;
+  device_name: string;
+  device_simulated: boolean;
+  started_at: string;
+  resolved_at: string | null;
+  message: string;
+  value: number | null;
+  notified: string[];
+  last_error: string | null;
+}
+
+export interface EvaluateResult {
+  rules: number;
+  checks: number;
+  opened: number;
+  resolved: number;
+  errors: string[];
+}

@@ -61,6 +61,26 @@ class ConstellationDetail(ConstellationOut):
     stale_after_days: float
 
 
+class SatellitePositionOut(BaseModel):
+    satellite_id: str
+    name: str
+    norad_id: int
+    latitude: float
+    longitude: float
+    altitude_km: float
+    tle_epoch: datetime
+    track: list[list[tuple[float, float]]] = Field(
+        description="Ground track for the next minutes as (lon, lat) segments, split at "
+        "the antimeridian"
+    )
+
+
+class PositionsOut(BaseModel):
+    at: datetime
+    track_minutes: float
+    satellites: list[SatellitePositionOut]
+
+
 class CelesTrakCandidate(BaseModel):
     norad_id: int
     name: str

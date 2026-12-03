@@ -12,6 +12,32 @@
   box-shadow: 0 0 0 1px #191919;
 }
 
+/* Device markers sit on light map tiles in both themes, so colours are fixed. */
+.device-marker {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  background: #ffffff;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+.device-marker[data-freshness='fresh'] {
+  color: #166534;
+}
+.device-marker[data-freshness='late'] {
+  color: #92400e;
+}
+.device-marker[data-freshness='stale'] {
+  color: #b91c1c;
+}
+.device-marker[data-freshness='never'] {
+  color: #475569;
+}
+
 /* Visible keyboard focus everywhere. */
 :focus-visible {
   outline: 2px solid #257de0;

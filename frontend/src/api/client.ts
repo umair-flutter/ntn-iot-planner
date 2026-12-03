@@ -67,3 +67,21 @@ export interface ReadyHealth {
   status: 'ok' | 'degraded';
   checks: Record<string, string>;
 }
+
+/** GET a file (e.g. CSV) and hand it to the browser as a download. */
+export async function apiDownload(path: string, token: string | null): Promise<Response> {
+  return fetch(`${API_BASE}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+}
+
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}

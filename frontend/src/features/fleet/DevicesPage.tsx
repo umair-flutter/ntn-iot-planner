@@ -87,7 +87,10 @@ export function DevicesPage() {
     mutationFn: (d: Device) => api.del(`${base}/${d.id}`),
     onSuccess: () => void refresh(),
   });
-  const err = save.error ?? rotate.error ?? remove.error;
+  const exportCsv = useMutation({
+    mutationFn: () => api.download(`${base.replace('/devices', '')}/readings.csv`, 'readings.csv'),
+  });
+  const err = save.error ?? rotate.error ?? remove.error ?? exportCsv.error;
 
   return (
     <div className="space-y-4">
@@ -106,11 +109,20 @@ export function DevicesPage() {
       <Card
         title={`Devices (${devices.data?.length ?? 0})`}
         actions={
-          canEdit && !mode ? (
-            <Button variant="primary" onClick={() => setMode({ kind: 'new' })}>
-              + Add device
+          <span className="flex gap-2">
+            <Button
+              onClick={() => exportCsv.mutate()}
+              disabled={exportCsv.isPending}
+              title="All devices, last 7 days, UTC"
+            >
+              Export CSV (7 days)
             </Button>
-          ) : undefined
+            {canEdit && !mode && (
+              <Button variant="primary" onClick={() => setMode({ kind: 'new' })}>
+                + Add device
+              </Button>
+            )}
+          </span>
         }
       >
         {devices.isError && <Notice tone="error">{errorText(devices.error)}</Notice>}

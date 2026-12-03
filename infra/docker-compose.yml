@@ -21,6 +21,8 @@ x-backend-env: &backend-env
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:5173}
   ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
   ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+  ALERT_EVAL_SECONDS: ${ALERT_EVAL_SECONDS:-60}
+  WEBHOOK_ALLOW_PRIVATE: ${WEBHOOK_ALLOW_PRIVATE:-false}
   CORS_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173"]'
   # Development mail catcher (Mailpit UI on http://127.0.0.1:8025).
   SMTP_HOST: ${SMTP_HOST:-mailpit}

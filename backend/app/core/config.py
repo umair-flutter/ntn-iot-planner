@@ -70,6 +70,11 @@ class Settings(BaseSettings):
     # Who may change shared reference data (constellations, ground stations, modem profiles,
     # payload schemas): empty = any signed-in user; otherwise a comma-separated email list.
     admin_emails: str = ""
+
+    # Alerts: evaluation period, and whether webhooks may target private addresses
+    # (only for development; it allows requests into the server's own network).
+    alert_eval_seconds: int = Field(60, ge=10, le=3600)
+    webhook_allow_private: bool = False
     # Used in invitation links and alert emails.
     public_base_url: str = "http://127.0.0.1:5173"
 

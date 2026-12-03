@@ -75,6 +75,9 @@ export function FleetLayout() {
         <NavLink to={`/app/${orgId}/devices`} className={tab}>
           Devices
         </NavLink>
+        <NavLink to={`/app/${orgId}/alerts`} className={tab}>
+          Alerts
+        </NavLink>
         <NavLink to={`/app/${orgId}/members`} className={tab}>
           Members
         </NavLink>

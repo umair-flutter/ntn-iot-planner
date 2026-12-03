@@ -1,11 +1,13 @@
-"""Constellations, satellites, TLE history and CelesTrak search.
+"""Constellations, satellites, TLE history, live positions and CelesTrak search.
 
-Write endpoints will require the admin/engineer role once auth lands (Phase 6).
+Reads are public. Writes and the CelesTrak search need a signed-in user (see
+`reference_writer` in the API router).
 """
 
 from __future__ import annotations
 
 import uuid
+from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -24,7 +26,9 @@ from app.schemas.orbit import (
     ConstellationDetail,
     ConstellationOut,
     ImportResult,
+    PositionsOut,
     SatelliteOut,
+    SatellitePositionOut,
     TleOut,
     TleUploadIn,
 )
@@ -33,11 +37,13 @@ from app.services.orbit.refresh import refresh_satellites
 from app.services.orbit.repository import (
     add_tle,
     get_constellation,
+    latest_elements,
     latest_epoch_by_satellite,
     slugify,
     upsert_satellite,
 )
 from app.services.orbit.tle import TleError, parse_tle_text
+from app.services.orbit.tracks import positions
 
 router = APIRouter(tags=["constellations"])
 
@@ -133,6 +139,30 @@ async def get_constellation_detail(
     summary, sats = await _summaries(session, c, settings.tle_stale_days)
     return ConstellationDetail(
         **summary.model_dump(), satellites=sats, stale_after_days=settings.tle_stale_days
+    )
+
+
+@router.get("/constellations/{ref}/positions", response_model=PositionsOut)
+async def constellation_positions(
+    ref: str,
+    session: SessionDep,
+    response: Response,
+    track_minutes: Annotated[float, Query(ge=0, le=300)] = 90,
+    step_s: Annotated[float, Query(ge=10, le=600)] = 60,
+) -> PositionsOut:
+    """Where each satellite is now (sub-satellite point, from its latest TLE) and its
+    ground track for the next `track_minutes`."""
+    c = await _require(session, ref)
+    latest = await latest_elements(session, c)
+    now = datetime.now(UTC).replace(microsecond=0)
+    pos = positions(latest.satellites, now, track_minutes, step_s)
+    response.headers["Cache-Control"] = "public, max-age=5"
+    return PositionsOut(
+        at=now,
+        track_minutes=track_minutes,
+        satellites=[
+            SatellitePositionOut(**asdict(p), tle_epoch=latest.epochs[p.satellite_id]) for p in pos
+        ],
     )
 
 

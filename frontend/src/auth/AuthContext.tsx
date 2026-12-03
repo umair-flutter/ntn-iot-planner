@@ -15,7 +15,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { ApiError, apiRequest } from '../api/client';
+import { ApiError, apiDownload, apiRequest, saveBlob } from '../api/client';
 import type { Me, TokenResponse } from '../api/types';
 
 type Status = 'loading' | 'anonymous' | 'authenticated';
@@ -24,7 +24,10 @@ export interface Api {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body?: unknown): Promise<T>;
   patch<T>(path: string, body: unknown): Promise<T>;
+  put<T>(path: string, body: unknown): Promise<T>;
   del(path: string): Promise<void>;
+  /** Download a file (e.g. CSV) with the session's token. */
+  download(path: string, fallbackName: string): Promise<void>;
 }
 
 interface AuthState {
@@ -107,9 +110,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       post: (p, body) =>
         call(p, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) }),
       patch: (p, body) => call(p, { method: 'PATCH', body: JSON.stringify(body) }),
+      put: (p, body) => call(p, { method: 'PUT', body: JSON.stringify(body) }),
       del: (p) => call(p, { method: 'DELETE' }),
+      async download(p, fallbackName) {
+        let res = await apiDownload(p, token.current);
+        if (res.status === 401 && accept(await refreshOnce())) {
+          res = await apiDownload(p, token.current);
+        }
+        if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+        const cd = res.headers.get('Content-Disposition') ?? '';
+        const name = /filename="([^"]+)"/.exec(cd)?.[1] ?? fallbackName;
+        saveBlob(await res.blob(), name);
+      },
     }),
-    [call],
+    [call, accept],
   );
 
   const value = useMemo<AuthState>(
