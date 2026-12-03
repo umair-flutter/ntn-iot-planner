@@ -1,0 +1,17 @@
+{
+  "_comment": "Example payload schemas for the demo. Generic sensor layouts, not any product's format.",
+  "schemas": [
+    {
+      "name": "env_sensor",
+      "description": "Example environmental sensor: temperature, humidity, battery.",
+      "version": 1,
+      "version_byte": true,
+      "fields": [
+        {"name": "temperature", "type": "i16", "scale": 0.01, "unit": "°C", "example": 21.5},
+        {"name": "humidity", "type": "u8", "scale": 0.5, "unit": "%", "example": 48.5},
+        {"name": "battery_mv", "type": "u16", "unit": "mV", "example": 3550},
+        {"name": "uptime_h", "type": "u16", "unit": "h", "example": 1200}
+      ]
+    }
+  ]
+}

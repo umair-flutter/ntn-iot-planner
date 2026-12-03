@@ -48,7 +48,8 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "S", "ASYNC", "SIM", "RUF", "PTH"]
 ignore = ["S101"]  # assert is fine in tests
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S105", "S106"]
+# Tests run local tools (node, cc) and use seeded pseudo-random data on purpose.
+"tests/**" = ["S105", "S106", "S311", "S603"]
 
 # ---------- mypy ----------
 [tool.mypy]

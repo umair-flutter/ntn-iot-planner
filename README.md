@@ -9,9 +9,8 @@ It answers three questions:
 2. **How late will my data arrive?** Store-and-forward delay modelling (uplink pass, then ground-station contact).
 3. **How long will my battery last, and how small must my messages be?** Payload and power budgeting.
 
-> **Status: Phase 4 of 8.** The public planner works end to end in the browser: pick a
-> location, see passes, contact timeline, delivery delay and battery life, and share the
-> result as a link.
+> **Status: Phase 5 of 8.** The public planner and the payload designer work end to end in
+> the browser; both keep their state in the URL so a result can be shared as a link.
 
 ![Planner (light theme)](docs/images/planner-light.png)
 
@@ -42,6 +41,14 @@ It answers three questions:
   (store-and-forward vs bent-pipe), battery life and delay against reporting interval.
   Every input lives in the URL, so "Copy share link" reproduces the exact plan. Times in
   local time or UTC; light, dark or system theme; every chart has a data table.
+- **Payload designer** (`/payload`): define message fields (u8…i32, f32, bool, fixed-point
+  scale/offset, optional version byte), compare packed binary vs CBOR vs JSON sizes, see
+  the byte layout and download generated code: a C header (encoder and decoder,
+  little-endian by shifts, no dynamic memory, C99 with `-Wconversion` clean), a Python
+  module and a TypeScript module. Round-trip tests run each generated file (C via `cc`,
+  TypeScript via Node) against the reference codec. A size warning appears only for a
+  limit you enter (or `PAYLOAD_MAX_BYTES`); no operator limit is built in.
+  API: `POST /api/v1/payload/design`, `POST /api/v1/payload/decode`, `/api/v1/payload-schemas`.
 
 ## Try it
 
@@ -116,7 +123,7 @@ docs/       architecture, delay model, accuracy report
 2. ✅ Orbit core: CelesTrak TLE fetch, skyfield pass prediction, ground stations, `/passes`, accuracy validation (external run pending)
 3. ✅ Delay and power models
 4. ✅ Public planner UI with shareable URLs
-5. Payload designer and C/Python/TypeScript code generation
+5. ✅ Payload designer and C/Python/TypeScript code generation
 6. Fleet: auth, organisations, devices, HTTP + MQTT ingest, simulator, TimescaleDB readings
 7. Dashboard: live map, charts, freshness, delay histogram, alerts, CSV export
 8. Polish: docs, screenshots, one-command demo, VPS deployment guide

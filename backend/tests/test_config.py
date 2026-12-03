@@ -32,3 +32,10 @@ def test_secret_not_in_repr() -> None:
 def test_tle_refresh_bounds() -> None:
     with pytest.raises(ValidationError):
         Settings(tle_refresh_hours=0)
+
+
+def test_empty_env_values_mean_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PAYLOAD_MAX_BYTES", "")
+    assert Settings().payload_max_bytes is None
+    monkeypatch.setenv("PAYLOAD_MAX_BYTES", "51")
+    assert Settings().payload_max_bytes == 51

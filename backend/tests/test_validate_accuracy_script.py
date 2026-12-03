@@ -35,7 +35,7 @@ def _run_with_offset(tmp_path: Path, offset_s: float) -> subprocess.CompletedPro
                     f"{r.max_elevation_deg:.1f}",
                 ]
             )
-    return subprocess.run(  # noqa: S603 - fixed argv, test input only
+    return subprocess.run(
         [
             sys.executable,
             "scripts/validate_accuracy.py",

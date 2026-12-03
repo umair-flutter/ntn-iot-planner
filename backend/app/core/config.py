@@ -19,6 +19,7 @@ Environment = Literal["development", "test", "production"]
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
+        env_ignore_empty=True,  # `KEY=` in .env or Compose means "use the default"
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
@@ -55,6 +56,10 @@ class Settings(BaseSettings):
     pass_cache_bucket_s: int = Field(default=600, ge=60)
     pass_cache_ttl_s: int = Field(default=900, ge=60)
     pass_max_days: float = Field(default=7.0, gt=0, le=14)
+
+    # Payload designer: optional default size limit for the "too large" warning. No
+    # operator limit is built in; set the one from your operator's documentation.
+    payload_max_bytes: int | None = Field(default=None, gt=0, le=65535)
 
     @model_validator(mode="after")
     def _secrets(self) -> Settings:

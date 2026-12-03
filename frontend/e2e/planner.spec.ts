@@ -49,3 +49,31 @@ test('status page is reachable from the nav', async ({ page }) => {
   await page.getByRole('link', { name: 'Status' }).click();
   await expect(page.getByRole('heading', { name: 'System status' })).toBeVisible();
 });
+
+test('payload designer shares its schema in the URL', async ({ page }) => {
+  await page.route('**/api/v1/payload/design', async (route) => {
+    const body = route.request().postDataJSON() as { definition: { fields: unknown[] } };
+    const n = body.definition.fields.length;
+    await route.fulfill({
+      json: {
+        packed_bytes: n,
+        json_bytes: 10 * n,
+        cbor_bytes: 6 * n,
+        layout: [],
+        sample: {},
+        packed_hex: '00',
+        max_payload_bytes: null,
+        warnings: [],
+        files: [{ language: 'c', filename: 'x.h', code: `/* ${n} fields */` }],
+      },
+    });
+  });
+  await page.goto('/payload');
+  await expect(page.getByText('/* 4 fields */')).toBeVisible();
+  await page.getByRole('button', { name: '+ Add field' }).click();
+  await expect(page.getByText('/* 5 fields */')).toBeVisible();
+  const shared = page.url();
+  expect(shared).toContain('s=');
+  await page.goto(shared);
+  await expect(page.getByRole('textbox', { name: 'Name of field 5' })).toHaveValue('field_5');
+});

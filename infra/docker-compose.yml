@@ -15,6 +15,7 @@ x-backend-env: &backend-env
   CORS_ORIGINS: '["http://localhost:5173"]'
   TLE_REFRESH_HOURS: ${TLE_REFRESH_HOURS:-6}
   TLE_STALE_DAYS: ${TLE_STALE_DAYS:-3}
+  PAYLOAD_MAX_BYTES: ${PAYLOAD_MAX_BYTES:-}
 
 services:
   db:

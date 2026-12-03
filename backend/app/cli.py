@@ -21,10 +21,17 @@ from typing import Any
 
 from sqlalchemy import select
 
-from app.models import Constellation, GroundStation, ModemProfile, TleSource
+from app.models import (
+    Constellation,
+    GroundStation,
+    ModemProfile,
+    PayloadSchemaRecord,
+    TleSource,
+)
 from app.services.orbit.refresh import refresh_all
 from app.services.orbit.repository import add_tle, get_constellation, slugify, upsert_satellite
 from app.services.orbit.tle import ParsedTle, parse_tle_text
+from app.services.payload.schema import PayloadSchema
 from app.workers.runtime import Resources, run
 
 SEED_DIR = Path(__file__).parent / "seed"
@@ -74,10 +81,34 @@ async def seed_modem_profiles(res: Resources) -> dict[str, int]:
     return {"added": added, "already_present": len(data["profiles"]) - added}
 
 
+async def seed_payload_schemas(res: Resources) -> dict[str, int]:
+    data = json.loads((SEED_DIR / "example_payload_schemas.json").read_text(encoding="utf-8"))
+    q = select(PayloadSchemaRecord.name).where(PayloadSchemaRecord.organisation_id.is_(None))
+    existing = set((await res.session.execute(q)).scalars())
+    added = 0
+    for raw in data["schemas"]:
+        d = PayloadSchema.model_validate(raw)
+        if d.name in existing:
+            continue
+        res.session.add(
+            PayloadSchemaRecord(
+                name=d.name,
+                version=d.version,
+                description=d.description,
+                definition=d.model_dump(mode="json"),
+                is_example=True,
+            )
+        )
+        added += 1
+    await res.session.commit()
+    return {"added": added, "already_present": len(data["schemas"]) - added}
+
+
 async def seed_examples(res: Resources) -> dict[str, dict[str, int]]:
     return {
         "ground_stations": await seed_ground_stations(res),
         "modem_profiles": await seed_modem_profiles(res),
+        "payload_schemas": await seed_payload_schemas(res),
     }
 
 

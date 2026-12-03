@@ -1,6 +1,7 @@
 import { NavLink, Outlet, Route, Routes } from 'react-router';
 
 import { ThemeToggle } from './lib/theme';
+import { PayloadPage } from './pages/PayloadPage';
 import { PlannerPage } from './pages/PlannerPage';
 import { SystemStatusPage } from './pages/SystemStatusPage';
 
@@ -27,6 +28,9 @@ function Layout() {
             <NavLink to="/" end className={navClass}>
               Planner
             </NavLink>
+            <NavLink to="/payload" className={navClass}>
+              Payload designer
+            </NavLink>
             <NavLink to="/status" className={navClass}>
               Status
             </NavLink>
@@ -51,6 +55,7 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<PlannerPage />} />
+        <Route path="payload" element={<PayloadPage />} />
         <Route path="status" element={<SystemStatusPage />} />
         <Route path="*" element={<p>Page not found.</p>} />
       </Route>
