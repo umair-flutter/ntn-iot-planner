@@ -1,0 +1,14 @@
+{
+  "_comment": "GENERIC EXAMPLE values in the typical range for NB-IoT modules. They are not taken from any vendor datasheet and are not specific to any NTN operator. Replace them with your modem's datasheet values.",
+  "profiles": [
+    { "name": "Example modem A - high TX power (example values, replace with your modem's datasheet)",
+      "tx_current_ma": 250, "rx_current_ma": 60, "sleep_current_ua": 5,
+      "attach_time_s": 20, "session_time_s": 20, "tx_duty": 0.4 },
+    { "name": "Example modem B - balanced (example values, replace with your modem's datasheet)",
+      "tx_current_ma": 180, "rx_current_ma": 45, "sleep_current_ua": 3,
+      "attach_time_s": 12, "session_time_s": 15, "tx_duty": 0.3 },
+    { "name": "Example modem C - low power (example values, replace with your modem's datasheet)",
+      "tx_current_ma": 120, "rx_current_ma": 30, "sleep_current_ua": 1.5,
+      "attach_time_s": 8, "session_time_s": 10, "tx_duty": 0.25 }
+  ]
+}

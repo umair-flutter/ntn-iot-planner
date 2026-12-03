@@ -9,9 +9,8 @@ It answers three questions:
 2. **How late will my data arrive?** Store-and-forward delay modelling (uplink pass, then ground-station contact).
 3. **How long will my battery last, and how small must my messages be?** Payload and power budgeting.
 
-> **Status: Phase 2 (orbit core) of 8.** Real orbit data from CelesTrak, pass prediction
-> and ground stations work through the API and CLI. There is no planning UI yet (Phase 4);
-> delay, power, payload and fleet features come in later phases (see [Roadmap](#roadmap)).
+> **Status: Phase 3 of 8.** Orbit data, pass prediction, the store-and-forward delay model
+> and the battery planner work through the API and CLI. The planning UI comes in Phase 4.
 
 ## What works today
 
@@ -28,12 +27,19 @@ It answers three questions:
   on 20 ISS passes. The external comparison (N2YO / Heavens-Above) is not run yet; see
   [docs/accuracy-report.md](docs/accuracy-report.md).
 - **Speed:** 7 days x 20 satellites in about 0.4 s uncached, about 10 ms cached.
+- **Delay model:** `POST /api/v1/delay-model` gives median / p90 / worst delivery delay,
+  % delivered within 1 h / 6 h / 24 h and the longest coverage gap, with a bent-pipe
+  comparison. Options: bundling, minimum pass length, per-satellite buffer limit, ground
+  latency. See [docs/delay-model.md](docs/delay-model.md).
+- **Power planner:** modem profiles (3 seeded generic examples), and `POST /api/v1/power-plan`
+  for mAh/day, battery life and a sweep of battery life against reporting interval. It uses
+  the delay model's real radio sessions per day.
 
 ## Try it
 
 ```bash
 docker compose up -d --build
-docker compose exec api python -m app.cli seed-ground-stations
+docker compose exec api python -m app.cli seed-examples
 docker compose exec api python -m app.cli create-constellation "Sateliot" --slug sateliot
 docker compose exec api python -m app.cli add-from-celestrak sateliot --search SATELIOT
 curl "http://127.0.0.1:8000/api/v1/passes?lat=41.39&lon=2.17&alt=50&constellation=sateliot&days=2&min_el=15"
@@ -100,7 +106,7 @@ docs/       architecture, delay model, accuracy report
 
 1. ✅ Foundation: repo, Docker Compose, FastAPI skeleton, database and migrations, CI
 2. ✅ Orbit core: CelesTrak TLE fetch, skyfield pass prediction, ground stations, `/passes`, accuracy validation (external run pending)
-3. Delay and power models
+3. ✅ Delay and power models
 4. Public planner UI with shareable URLs
 5. Payload designer and C/Python/TypeScript code generation
 6. Fleet: auth, organisations, devices, HTTP + MQTT ingest, simulator, TimescaleDB readings

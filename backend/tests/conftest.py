@@ -79,7 +79,9 @@ async def db_sessionmaker(migrated_db: str) -> AsyncIterator[async_sessionmaker[
     engine = create_async_engine(migrated_db)
     yield async_sessionmaker(engine, expire_on_commit=False)
     async with engine.begin() as conn:
-        await conn.execute(text("TRUNCATE organisations, constellations, ground_stations CASCADE"))
+        await conn.execute(
+            text("TRUNCATE organisations, constellations, ground_stations, modem_profiles CASCADE")
+        )
     await engine.dispose()
 
 

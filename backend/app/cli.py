@@ -21,13 +21,14 @@ from typing import Any
 
 from sqlalchemy import select
 
-from app.models import Constellation, GroundStation, TleSource
+from app.models import Constellation, GroundStation, ModemProfile, TleSource
 from app.services.orbit.refresh import refresh_all
 from app.services.orbit.repository import add_tle, get_constellation, slugify, upsert_satellite
 from app.services.orbit.tle import ParsedTle, parse_tle_text
 from app.workers.runtime import Resources, run
 
-SEED_FILE = Path(__file__).parent / "seed" / "example_ground_stations.json"
+SEED_DIR = Path(__file__).parent / "seed"
+SEED_FILE = SEED_DIR / "example_ground_stations.json"
 
 
 def _print(obj: Any) -> None:
@@ -51,6 +52,33 @@ async def seed_ground_stations(res: Resources) -> dict[str, int]:
         added += 1
     await res.session.commit()
     return {"added": added, "already_present": len(data["stations"]) - added}
+
+
+async def seed_modem_profiles(res: Resources) -> dict[str, int]:
+    data = json.loads((SEED_DIR / "example_modem_profiles.json").read_text(encoding="utf-8"))
+    existing = set((await res.session.execute(select(ModemProfile.name))).scalars())
+    added = 0
+    for p in data["profiles"]:
+        if p["name"] in existing:
+            continue
+        res.session.add(
+            ModemProfile(
+                **p,
+                is_example=True,
+                notes="Generic example values, not from any vendor datasheet. "
+                "Replace with your modem's datasheet.",
+            )
+        )
+        added += 1
+    await res.session.commit()
+    return {"added": added, "already_present": len(data["profiles"]) - added}
+
+
+async def seed_examples(res: Resources) -> dict[str, dict[str, int]]:
+    return {
+        "ground_stations": await seed_ground_stations(res),
+        "modem_profiles": await seed_modem_profiles(res),
+    }
 
 
 async def _store(
@@ -77,6 +105,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("seed-ground-stations", help="add the EXAMPLE ground stations")
+    sub.add_parser("seed-examples", help="add EXAMPLE ground stations and modem profiles")
     p = sub.add_parser("celestrak-search", help="search CelesTrak by name")
     p.add_argument("name")
     p = sub.add_parser("create-constellation")
@@ -96,6 +125,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "seed-ground-stations":
         _print(run(seed_ground_stations))
+
+    elif args.cmd == "seed-examples":
+        _print(run(seed_examples))
 
     elif args.cmd == "celestrak-search":
 
