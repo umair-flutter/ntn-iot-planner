@@ -61,19 +61,56 @@ class Settings(BaseSettings):
     # operator limit is built in; set the one from your operator's documentation.
     payload_max_bytes: int | None = Field(default=None, gt=0, le=65535)
 
+    # Auth. Access tokens are short-lived JWTs; refresh tokens are opaque, rotated, and
+    # sent as an httpOnly cookie.
+    access_token_minutes: int = Field(default=15, ge=1, le=120)
+    refresh_token_days: int = Field(default=30, ge=1, le=365)
+    invitation_days: int = Field(default=7, ge=1, le=60)
+    allow_registration: bool = True
+    # Who may change shared reference data (constellations, ground stations, modem profiles,
+    # payload schemas): empty = any signed-in user; otherwise a comma-separated email list.
+    admin_emails: str = ""
+    # Used in invitation links and alert emails.
+    public_base_url: str = "http://127.0.0.1:5173"
+
+    # Rate limits (per client IP for auth, per device for ingest), per minute.
+    auth_rate_per_minute: int = Field(default=10, ge=1)
+    ingest_rate_per_minute: int = Field(default=120, ge=1)
+
+    # Outgoing email (invitations, alerts). Without SMTP_HOST, emails are only logged.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from: str = "NTN IoT Planner <noreply@localhost>"
+    smtp_starttls: bool = True
+
+    # MQTT: the ingest service subscribes with its own account; the admin account is
+    # used only to create per-device accounts via the broker's dynamic security plugin.
+    mqtt_ingest_user: str = "ntn-ingest"
+    mqtt_ingest_password: SecretStr | None = None
+    mqtt_admin_user: str = "admin"
+    mqtt_admin_password: SecretStr | None = None
+
     @model_validator(mode="after")
     def _secrets(self) -> Settings:
         if self.jwt_secret is None or not self.jwt_secret.get_secret_value():
             if self.environment == "production":
                 raise ValueError("JWT_SECRET must be set when ENVIRONMENT=production")
             self.jwt_secret = SecretStr(secrets.token_urlsafe(48))
-        elif self.environment == "production" and len(self.jwt_secret.get_secret_value()) < 32:
-            raise ValueError("JWT_SECRET must be at least 32 characters in production")
+        elif self.environment == "production":
+            value = self.jwt_secret.get_secret_value()
+            if len(value) < 32 or value.startswith("dev-only"):
+                raise ValueError("JWT_SECRET must be a real secret of 32+ characters in production")
         return self
 
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+    @property
+    def admin_email_set(self) -> frozenset[str]:
+        return frozenset(e.strip().lower() for e in self.admin_emails.split(",") if e.strip())
 
 
 @lru_cache

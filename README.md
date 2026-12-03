@@ -9,8 +9,8 @@ It answers three questions:
 2. **How late will my data arrive?** Store-and-forward delay modelling (uplink pass, then ground-station contact).
 3. **How long will my battery last, and how small must my messages be?** Payload and power budgeting.
 
-> **Status: Phase 5 of 8.** The public planner and the payload designer work end to end in
-> the browser; both keep their state in the URL so a result can be shared as a link.
+> **Status: Phase 6 of 8.** The public planner and payload designer work without an account.
+> Signed-in users get organisations, devices, HTTP and MQTT ingest and a device simulator.
 
 ![Planner (light theme)](docs/images/planner-light.png)
 
@@ -49,6 +49,31 @@ It answers three questions:
   TypeScript via Node) against the reference codec. A size warning appears only for a
   limit you enter (or `PAYLOAD_MAX_BYTES`); no operator limit is built in.
   API: `POST /api/v1/payload/design`, `POST /api/v1/payload/decode`, `/api/v1/payload-schemas`.
+- **Accounts and organisations** (`/register`, `/login`, `/app`): email + password (bcrypt),
+  short-lived JWT access tokens kept in memory, rotating refresh tokens in an httpOnly
+  SameSite=strict cookie (reuse of an old refresh token revokes the whole session family).
+  Roles per organisation: **owner** (members), **engineer** (devices), **viewer** (read).
+  Owners invite by email; without SMTP the invite link is shown to copy. Other
+  organisations' data answers 404, not 403. Login, registration and ingest are rate limited.
+- **Devices:** location, reporting interval, payload schema, constellation and modem
+  profile. Each device gets an API key shown once and stored only as a SHA-256 hash; keys
+  can be rotated.
+- **Ingest over HTTP:** `POST /api/ingest` (alias of `/api/v1/ingest`) with header
+  `X-API-Key`, one reading or `{"readings": [...]}` (up to 500). A reading is
+  `{"measured_at": "<ISO 8601 with time zone>", ...}` plus exactly one of `values`
+  (JSON object), `payload_base64` or `payload_hex` (packed bytes, decoded with the
+  device's payload schema). Duplicates (same device and `measured_at`) are ignored.
+- **Ingest over MQTT:** Mosquitto with per-device accounts (username = device id,
+  password = API key) and ACLs that allow a device to publish only to
+  `orgs/{org}/devices/{device}/up`. A message is either the same JSON as HTTP or binary:
+  4-byte little-endian Unix time of measurement followed by the packed payload.
+- **Storage:** readings in a TimescaleDB hypertable with both `measured_at` (when the
+  device sampled) and `received_at` (when it reached us), so store-and-forward delay is
+  visible per reading.
+- **Simulator** (labelled ◇ Simulated everywhere): a `ConnectivityProvider` interface
+  with a `SimulatedProvider` that delivers each measurement at the next predicted
+  satellite pass plus ground-station contact (from the same delay model as the planner).
+  It sends through the real HTTP and MQTT paths. No real operator API is used or imitated.
 
 ## Try it
 
@@ -59,6 +84,23 @@ docker compose exec api python -m app.cli create-constellation "Sateliot" --slug
 docker compose exec api python -m app.cli add-from-celestrak sateliot --search SATELIOT
 curl "http://127.0.0.1:8000/api/v1/passes?lat=41.39&lon=2.17&alt=50&constellation=sateliot&days=2&min_el=15"
 ```
+
+Fleet (after the steps above): sign up at http://127.0.0.1:5173/register, then add
+simulated devices (ORG_ID is the id in the `/app/<id>` URL) and three days of history; the `simulator` service then keeps them reporting:
+
+```bash
+docker compose exec api python -m app.simulator add-devices ORG_ID --count 4 --constellation sateliot --schema env_sensor
+docker compose exec api python -m app.simulator backfill --days 3
+```
+
+Send a reading yourself (the key comes from the device page):
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/ingest -H "X-API-Key: ntn_..."   -H "Content-Type: application/json"   -d '{"measured_at": "2026-12-04T10:00:00Z", "values": {"temperature": 21.5}}'
+mosquitto_pub -h 127.0.0.1 -u <device id> -P ntn_... -t orgs/<org id>/devices/<device id>/up   -m '{"measured_at": "2026-12-04T10:00:00Z", "values": {"temperature": 21.5}}'
+```
+
+Invitation emails go to Mailpit in development: http://127.0.0.1:8025.
 
 Other CLI commands: `celestrak-search NAME`, `add-from-celestrak SLUG --catnr 25544`,
 `upload-tles SLUG file.tle`, `refresh-tles`. Everything is also available in the API
@@ -79,6 +121,8 @@ docker compose up --build
 | API docs (OpenAPI) | http://localhost:8000/docs |
 | Liveness | http://localhost:8000/api/v1/health/live |
 | Readiness (DB + Redis) | http://localhost:8000/api/v1/health/ready |
+| Mailpit (dev email) | http://localhost:8025 |
+| MQTT broker | `127.0.0.1:1883` (per-device accounts) |
 
 All ports bind to `127.0.0.1` only.
 
@@ -110,9 +154,8 @@ npm test && npm run lint && npm run typecheck
 ## Repository layout
 
 ```
-backend/    FastAPI app (api, core, db, models, schemas, services, workers), Alembic, tests
+backend/    FastAPI app (api, core, db, models, schemas, services, simulator, workers), Alembic, tests
 frontend/   React 18 + TypeScript + Vite + Tailwind + TanStack Query
-simulator/  Device simulator (Phase 6)
 infra/      docker-compose.yml, mosquitto.conf, .env.example
 docs/       architecture, delay model, accuracy report
 ```
@@ -124,7 +167,7 @@ docs/       architecture, delay model, accuracy report
 3. ✅ Delay and power models
 4. ✅ Public planner UI with shareable URLs
 5. ✅ Payload designer and C/Python/TypeScript code generation
-6. Fleet: auth, organisations, devices, HTTP + MQTT ingest, simulator, TimescaleDB readings
+6. ✅ Fleet: auth, organisations, devices, HTTP + MQTT ingest, simulator, TimescaleDB readings
 7. Dashboard: live map, charts, freshness, delay histogram, alerts, CSV export
 8. Polish: docs, screenshots, one-command demo, VPS deployment guide
 
@@ -136,8 +179,9 @@ docs/       architecture, delay model, accuracy report
 
 ## Known limitations
 
-- No authentication yet (Phase 6): every endpoint, including writes and the CelesTrak search,
-  is open. Keep the stack on `127.0.0.1` until then.
+- Shared reference data (constellations, ground stations, modem profiles, payload schemas)
+  is readable without an account so the planner stays public. Changing it, and the
+  CelesTrak search, needs a signed-in user; set `ADMIN_EMAILS` to restrict that further.
 - Pass accuracy is validated against an independent in-repo implementation only. The external
   check against N2YO or Heavens-Above still needs to be run (needs an N2YO API key or an
   exported pass list).
@@ -145,7 +189,7 @@ docs/       architecture, delay model, accuracy report
   flagged but still used.
 - Alpha-5 catalogue numbers (NORAD IDs of 100000 and above) are not supported yet.
 - In development, if `JWT_SECRET` is empty a random secret is generated at start-up, so tokens do not survive restarts.
-- The Mosquitto config allows anonymous local connections; per-device auth and ACLs arrive in Phase 6.
+- The development MQTT listener is plain TCP on 127.0.0.1; use a TLS listener in production.
 - Running the backend natively on Windows: use `python -m app` (or pass
   `--loop app.core.eventloop:new_selector_loop` to uvicorn). Async psycopg cannot use
   Windows' default Proactor event loop. Docker and Linux are unaffected.

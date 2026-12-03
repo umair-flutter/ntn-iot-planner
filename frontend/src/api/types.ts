@@ -165,3 +165,108 @@ export interface GroundStation {
   is_example: boolean;
   notes: string | null;
 }
+
+// ---------- auth, organisations, devices ----------
+
+export type Role = 'owner' | 'engineer' | 'viewer';
+
+export interface Membership {
+  organisation_id: string;
+  organisation_name: string;
+  organisation_slug: string;
+  role: Role;
+}
+
+export interface Me {
+  id: string;
+  email: string;
+  name: string;
+  memberships: Membership[];
+}
+
+export interface TokenResponse {
+  access_token: string;
+  token_type: 'bearer';
+  expires_at: string;
+  user: Me;
+}
+
+export interface Member {
+  user_id: string;
+  email: string;
+  name: string;
+  role: Role;
+  joined_at: string;
+}
+
+export interface Invitation {
+  id: string;
+  email: string;
+  role: Role;
+  expires_at: string;
+  accepted_at: string | null;
+  created_at: string;
+}
+
+export interface InvitationCreated extends Invitation {
+  accept_url: string;
+  email_sent: boolean;
+}
+
+export interface InvitationPreview {
+  organisation_name: string;
+  email: string;
+  role: Role;
+  expired: boolean;
+  accepted: boolean;
+}
+
+export interface DeviceInput {
+  name: string;
+  external_id: string | null;
+  description: string | null;
+  payload_schema_id: string | null;
+  constellation_id: string | null;
+  modem_profile_id: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  altitude_m: number;
+  reporting_interval_s: number;
+  battery_capacity_mah: number | null;
+  is_simulated: boolean;
+}
+
+export interface Device extends DeviceInput {
+  id: string;
+  organisation_id: string;
+  api_key_prefix: string;
+  last_measured_at: string | null;
+  last_received_at: string | null;
+  created_at: string;
+  updated_at: string;
+  mqtt_topic: string;
+}
+
+export interface DeviceKey {
+  device: Device;
+  api_key: string;
+  mqtt_username: string;
+  mqtt_provisioned: boolean;
+}
+
+export interface Reading {
+  measured_at: string;
+  received_at: string;
+  delay_s: number;
+  values: Record<string, number | boolean | null>;
+  source: 'http' | 'mqtt' | 'simulator';
+}
+
+export interface PayloadSchemaRecord {
+  id: string;
+  name: string;
+  version: number;
+  description: string | null;
+  is_example: boolean;
+  packed_bytes: number;
+}

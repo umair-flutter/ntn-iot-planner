@@ -20,7 +20,7 @@ def test_production_requires_secret() -> None:
 
 
 def test_production_rejects_short_secret() -> None:
-    with pytest.raises(ValidationError, match="at least 32"):
+    with pytest.raises(ValidationError, match=r"32\+ characters"):
         Settings(environment="production", jwt_secret=SecretStr("short"))
 
 

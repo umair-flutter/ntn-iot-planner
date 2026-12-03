@@ -15,6 +15,9 @@ class Cache(Protocol):
     async def get(self, key: str) -> str | None: ...
     async def set(self, key: str, value: str, ttl_s: int) -> None: ...
     async def delete(self, key: str) -> None: ...
+    async def incr(self, key: str, ttl_s: int) -> int:
+        """Increment a counter; the TTL starts with the first increment."""
+        ...
 
 
 class RedisCache:
@@ -32,6 +35,13 @@ class RedisCache:
 
     async def delete(self, key: str) -> None:
         await self._r.delete(key)
+
+    async def incr(self, key: str, ttl_s: int) -> int:
+        async with self._r.pipeline(transaction=True) as pipe:
+            pipe.incr(key)
+            pipe.expire(key, max(1, ttl_s), nx=True)
+            n, _ = await pipe.execute()
+        return int(n)
 
 
 class MemoryCache:
@@ -55,6 +65,15 @@ class MemoryCache:
 
     async def delete(self, key: str) -> None:
         self._data.pop(key, None)
+
+    async def incr(self, key: str, ttl_s: int) -> int:
+        item = self._data.get(key)
+        if item is None or time.monotonic() >= item[0]:
+            self._data[key] = (time.monotonic() + max(1, ttl_s), "1")
+            return 1
+        n = int(item[1]) + 1
+        self._data[key] = (item[0], str(n))
+        return n
 
 
 @lru_cache

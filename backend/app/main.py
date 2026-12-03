@@ -9,10 +9,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
+from app.api.v1 import ingest
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.db.session import get_engine
+from app.schemas.device import IngestOut
 
 
 @asynccontextmanager
@@ -45,6 +47,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
     app.include_router(api_router, prefix=settings.api_prefix)
+    # Short device-facing path, same handler as /api/v1/ingest.
+    app.add_api_route(
+        "/api/ingest",
+        ingest.ingest,
+        methods=["POST"],
+        status_code=202,
+        response_model=IngestOut,
+        include_in_schema=False,
+    )
     return app
 
 

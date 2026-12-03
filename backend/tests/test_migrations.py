@@ -8,6 +8,7 @@ from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, inspect, text
 
 from alembic import command
+from app.db.migration_filters import include_object
 from app.models import Base
 from tests.conftest import alembic_config
 
@@ -35,7 +36,8 @@ def test_upgrade_downgrade_roundtrip(test_database_url: str) -> None:
             ).scalar()
             assert ext == 1
             # Models and migrations must not drift apart.
-            diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
+            ctx = MigrationContext.configure(conn, opts={"include_object": include_object})
+            diff = compare_metadata(ctx, Base.metadata)
             assert diff == [], f"models differ from migrations: {diff}"
     finally:
         engine.dispose()

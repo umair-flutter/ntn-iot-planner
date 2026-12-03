@@ -11,11 +11,24 @@ x-backend-env: &backend-env
   REDIS_URL: redis://redis:6379/0
   MQTT_HOST: mqtt
   MQTT_PORT: "1883"
-  JWT_SECRET: ${JWT_SECRET:-}
-  CORS_ORIGINS: '["http://localhost:5173"]'
+  # Dev default so tokens survive API reloads; production refuses this value.
+  JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-jwt-secret-do-not-use-in-production}
   TLE_REFRESH_HOURS: ${TLE_REFRESH_HOURS:-6}
   TLE_STALE_DAYS: ${TLE_STALE_DAYS:-3}
   PAYLOAD_MAX_BYTES: ${PAYLOAD_MAX_BYTES:-}
+  MQTT_ADMIN_PASSWORD: ${MQTT_ADMIN_PASSWORD:-dev-only-mqtt-admin}
+  MQTT_INGEST_PASSWORD: ${MQTT_INGEST_PASSWORD:-dev-only-mqtt-ingest}
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:5173}
+  ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+  ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+  CORS_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173"]'
+  # Development mail catcher (Mailpit UI on http://127.0.0.1:8025).
+  SMTP_HOST: ${SMTP_HOST:-mailpit}
+  SMTP_PORT: ${SMTP_PORT:-1025}
+  SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:-NTN IoT Planner <noreply@ntn.localhost>}
 
 services:
   db:
@@ -46,10 +59,25 @@ services:
 
   mqtt:
     image: eclipse-mosquitto:2
+    environment:
+      MQTT_ADMIN_PASSWORD: ${MQTT_ADMIN_PASSWORD:-dev-only-mqtt-admin}
+    entrypoint: ["/bin/sh", "/mosquitto-entrypoint.sh"]
     ports:
       - "127.0.0.1:1883:1883"
     volumes:
       - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto-entrypoint.sh:/mosquitto-entrypoint.sh:ro
+      - mqtt-data:/mosquitto/data
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 1883"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8025:8025"
 
   api:
     build: ../backend
@@ -80,6 +108,30 @@ services:
     volumes:
       - ../backend/app:/app/app
 
+  mqtt-ingest:
+    build: ../backend
+    environment: *backend-env
+    depends_on:
+      api: { condition: service_healthy }
+      mqtt: { condition: service_healthy }
+    command: python -m app.mqtt_ingest
+    restart: unless-stopped
+    volumes:
+      - ../backend/app:/app/app
+
+  # Sends readings for devices marked is_simulated (and only those), through the real
+  # HTTP and MQTT ingest. Idle when there are none.
+  simulator:
+    build: ../backend
+    environment: *backend-env
+    depends_on:
+      api: { condition: service_healthy }
+      mqtt: { condition: service_healthy }
+    command: python -m app.simulator run --api-url http://api:8000 --backfill-days 3
+    restart: unless-stopped
+    volumes:
+      - ../backend/app:/app/app
+
   web:
     build: ../frontend
     environment:
@@ -95,4 +147,5 @@ services:
       - ../frontend/vite.config.ts:/app/vite.config.ts
 
 volumes:
+  mqtt-data:
   db-data:
