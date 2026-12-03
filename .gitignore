@@ -35,3 +35,5 @@ Thumbs.db
 *.sqlite
 *.db
 /data/
+frontend/playwright-report/
+frontend/test-results/

@@ -1,4 +1,19 @@
 @import 'tailwindcss';
 
-/* Dark mode follows a `dark` class on <html> (toggle added with the planner UI). */
+/* Dark mode follows the `dark` class set by ThemeProvider (system, light or dark). */
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* Ground-station markers on the map: a square (shape, not only colour) with a ring. */
+.gs-marker {
+  width: 12px;
+  height: 12px;
+  background: #f47230;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px #191919;
+}
+
+/* Visible keyboard focus everywhere. */
+:focus-visible {
+  outline: 2px solid #257de0;
+  outline-offset: 2px;
+}

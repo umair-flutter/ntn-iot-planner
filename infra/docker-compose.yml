@@ -83,6 +83,7 @@ services:
     build: ../frontend
     environment:
       VITE_API_PROXY_TARGET: http://api:8000
+      VITE_USE_POLLING: "1"
     ports:
       - "127.0.0.1:5173:5173"
     depends_on:
@@ -90,6 +91,7 @@ services:
     volumes:
       - ../frontend/src:/app/src
       - ../frontend/index.html:/app/index.html
+      - ../frontend/vite.config.ts:/app/vite.config.ts
 
 volumes:
   db-data:

@@ -7,9 +7,9 @@ export function SystemStatusPage() {
 
   return (
     <section aria-labelledby="status-heading" className="space-y-4">
-      <h2 id="status-heading" className="text-lg font-semibold">
+      <h1 id="status-heading" className="text-2xl font-bold">
         System status
-      </h2>
+      </h1>
 
       <dl className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-700">

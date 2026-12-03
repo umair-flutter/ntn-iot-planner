@@ -9,8 +9,11 @@ It answers three questions:
 2. **How late will my data arrive?** Store-and-forward delay modelling (uplink pass, then ground-station contact).
 3. **How long will my battery last, and how small must my messages be?** Payload and power budgeting.
 
-> **Status: Phase 3 of 8.** Orbit data, pass prediction, the store-and-forward delay model
-> and the battery planner work through the API and CLI. The planning UI comes in Phase 4.
+> **Status: Phase 4 of 8.** The public planner works end to end in the browser: pick a
+> location, see passes, contact timeline, delivery delay and battery life, and share the
+> result as a link.
+
+![Planner (light theme)](docs/images/planner-light.png)
 
 ## What works today
 
@@ -34,6 +37,11 @@ It answers three questions:
 - **Power planner:** modem profiles (3 seeded generic examples), and `POST /api/v1/power-plan`
   for mAh/day, battery life and a sweep of battery life against reporting interval. It uses
   the delay model's real radio sessions per day.
+- **Planner UI** (http://127.0.0.1:5173): map or coordinate input, next-pass countdown,
+  pass table, contact timeline (device uplink and ground-station downlink), delay CDF
+  (store-and-forward vs bent-pipe), battery life and delay against reporting interval.
+  Every input lives in the URL, so "Copy share link" reproduces the exact plan. Times in
+  local time or UTC; light, dark or system theme; every chart has a data table.
 
 ## Try it
 
@@ -107,7 +115,7 @@ docs/       architecture, delay model, accuracy report
 1. ✅ Foundation: repo, Docker Compose, FastAPI skeleton, database and migrations, CI
 2. ✅ Orbit core: CelesTrak TLE fetch, skyfield pass prediction, ground stations, `/passes`, accuracy validation (external run pending)
 3. ✅ Delay and power models
-4. Public planner UI with shareable URLs
+4. ✅ Public planner UI with shareable URLs
 5. Payload designer and C/Python/TypeScript code generation
 6. Fleet: auth, organisations, devices, HTTP + MQTT ingest, simulator, TimescaleDB readings
 7. Dashboard: live map, charts, freshness, delay histogram, alerts, CSV export

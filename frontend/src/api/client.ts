@@ -7,21 +7,53 @@ export class ApiError extends Error {
   readonly body: unknown;
 
   constructor(status: number, body: unknown) {
-    super(`API request failed with status ${status}`);
+    super(apiErrorMessage(status, body));
     this.name = 'ApiError';
     this.status = status;
     this.body = body;
   }
 }
 
-export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
+function apiErrorMessage(status: number, body: unknown): string {
+  if (body && typeof body === 'object' && 'detail' in body) {
+    const detail = (body as { detail: unknown }).detail;
+    if (typeof detail === 'string') return detail;
+    if (Array.isArray(detail) && detail[0] && typeof detail[0] === 'object') {
+      const first = detail[0] as { msg?: string; loc?: unknown[] };
+      const where = Array.isArray(first.loc) ? first.loc.slice(1).join('.') : '';
+      return `${where ? `${where}: ` : ''}${first.msg ?? 'invalid request'}`;
+    }
+  }
+  return `Request failed (HTTP ${status})`;
+}
+
+type Init = RequestInit & { token?: string | null };
+
+export async function apiRequest<T>(path: string, init: Init = {}): Promise<T> {
+  const { token, headers, ...rest } = init;
   const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: { Accept: 'application/json', ...init?.headers },
+    ...rest,
+    headers: {
+      Accept: 'application/json',
+      ...(rest.body && !(rest.body instanceof FormData)
+        ? { 'Content-Type': 'application/json' }
+        : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers,
+    },
   });
+  if (res.status === 204) return undefined as T;
   const body: unknown = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, body);
   return body as T;
+}
+
+export function apiGet<T>(path: string, init?: Init): Promise<T> {
+  return apiRequest<T>(path, init);
+}
+
+export function apiPost<T>(path: string, data: unknown, init?: Init): Promise<T> {
+  return apiRequest<T>(path, { ...init, method: 'POST', body: JSON.stringify(data) });
 }
 
 export interface LiveHealth {
