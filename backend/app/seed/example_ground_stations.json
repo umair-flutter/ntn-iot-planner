@@ -1,0 +1,11 @@
+{
+  "_comment": "EXAMPLE ground stations for modelling only. Locations are rounded regional points chosen to give global coverage. They are NOT any operator's real ground stations and say nothing about any operator's network.",
+  "stations": [
+    { "name": "Example GS - Arctic (Svalbard area)", "latitude": 78.2, "longitude": 15.4, "altitude_m": 0, "min_elevation_deg": 5 },
+    { "name": "Example GS - Northern Norway area", "latitude": 69.6, "longitude": 19.0, "altitude_m": 0, "min_elevation_deg": 5 },
+    { "name": "Example GS - Central Spain area", "latitude": 40.4, "longitude": -3.7, "altitude_m": 600, "min_elevation_deg": 10 },
+    { "name": "Example GS - Alaska area", "latitude": 64.8, "longitude": -147.7, "altitude_m": 0, "min_elevation_deg": 5 },
+    { "name": "Example GS - Southern Africa area", "latitude": -25.9, "longitude": 27.7, "altitude_m": 1500, "min_elevation_deg": 10 },
+    { "name": "Example GS - Southern Chile area", "latitude": -53.1, "longitude": -70.9, "altitude_m": 0, "min_elevation_deg": 5 }
+  ]
+}

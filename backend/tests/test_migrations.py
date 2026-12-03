@@ -2,38 +2,34 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 from alembic.autogenerate import compare_metadata
-from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, inspect, text
 
 from alembic import command
 from app.models import Base
+from tests.conftest import alembic_config
 
 pytestmark = pytest.mark.db
 
-BACKEND = Path(__file__).resolve().parents[1]
-
-
-def _cfg(url: str) -> Config:
-    cfg = Config(str(BACKEND / "alembic.ini"))
-    cfg.set_main_option("script_location", str(BACKEND / "alembic"))
-    cfg.cmd_opts = type("Opts", (), {"x": [f"db_url={url}"]})()  # type: ignore[assignment]
-    return cfg
-
 
 def test_upgrade_downgrade_roundtrip(test_database_url: str) -> None:
-    cfg = _cfg(test_database_url)
+    cfg = alembic_config(test_database_url)
     command.downgrade(cfg, "base")
     command.upgrade(cfg, "head")
 
     engine = create_engine(test_database_url)
     try:
         with engine.connect() as conn:
-            assert "organisations" in inspect(conn).get_table_names()
+            tables = set(inspect(conn).get_table_names())
+            assert {
+                "organisations",
+                "constellations",
+                "satellites",
+                "tles",
+                "ground_stations",
+            } <= tables
             ext = conn.execute(
                 text("SELECT 1 FROM pg_extension WHERE extname = 'timescaledb'")
             ).scalar()
@@ -48,7 +44,9 @@ def test_upgrade_downgrade_roundtrip(test_database_url: str) -> None:
     engine = create_engine(test_database_url)
     try:
         with engine.connect() as conn:
-            assert "organisations" not in inspect(conn).get_table_names()
+            assert not {"organisations", "tles"} & set(inspect(conn).get_table_names())
+            enum = conn.execute(text("SELECT 1 FROM pg_type WHERE typname = 'tle_source'"))
+            assert enum.scalar() is None
     finally:
         engine.dispose()
     command.upgrade(cfg, "head")

@@ -9,12 +9,15 @@ dependencies = [
     "uvicorn[standard]>=0.30",
     "pydantic>=2.8",
     "pydantic-settings>=2.4",
-    "sqlalchemy[asyncio]>=2.0.32",
+    "sqlalchemy[asyncio]>=2.1",
     "psycopg[binary]>=3.2",
     "alembic>=1.13",
     "redis>=5.0",
     "celery>=5.4",
     "httpx>=0.27",
+    "skyfield>=1.49",
+    "numpy>=2.0",
+    "sgp4>=2.23",
 ]
 
 [project.optional-dependencies]
@@ -55,7 +58,7 @@ plugins = ["pydantic.mypy"]
 exclude = ["alembic/versions/"]
 
 [[tool.mypy.overrides]]
-module = ["celery.*", "kombu.*"]
+module = ["celery.*", "kombu.*", "skyfield.*", "sgp4.*"]
 ignore_missing_imports = true
 
 # ---------- pytest ----------
@@ -66,4 +69,15 @@ asyncio_default_fixture_loop_scope = "function"
 markers = [
     "db: needs a reachable PostgreSQL/TimescaleDB (TEST_DATABASE_URL); skipped otherwise",
 ]
-filterwarnings = ["error::DeprecationWarning:app.*"]
+filterwarnings = [
+    "error::DeprecationWarning:app.*",
+    # skyfield 1.55 sets ndarray.dtype, deprecated in NumPy 2.5 (upstream, harmless today)
+    "ignore:Setting the dtype on a NumPy array:DeprecationWarning:skyfield.*",
+]
+
+# ---------- coverage ----------
+[tool.coverage.run]
+# SQLAlchemy's async layer runs code in greenlets; trace them or endpoint lines look uncovered.
+concurrency = ["greenlet", "thread"]
+source = ["app"]
+omit = ["app/__main__.py"]

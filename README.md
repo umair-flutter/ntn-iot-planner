@@ -9,9 +9,39 @@ It answers three questions:
 2. **How late will my data arrive?** Store-and-forward delay modelling (uplink pass, then ground-station contact).
 3. **How long will my battery last, and how small must my messages be?** Payload and power budgeting.
 
-> **Status: Phase 1 (foundation) of 8.** The stack runs, the API serves health checks and
-> OpenAPI docs, migrations work, and CI is in place. Orbit, delay, power, payload and fleet
-> features are added in later phases (see [Roadmap](#roadmap)).
+> **Status: Phase 2 (orbit core) of 8.** Real orbit data from CelesTrak, pass prediction
+> and ground stations work through the API and CLI. There is no planning UI yet (Phase 4);
+> delay, power, payload and fleet features come in later phases (see [Roadmap](#roadmap)).
+
+## What works today
+
+- **Orbit data:** search CelesTrak by name (e.g. `SATELIOT`), add satellites to a
+  constellation, or upload your own TLE text for test constellations. Every TLE is kept
+  with its epoch (full history). TLEs older than 3 days are flagged as stale.
+- **Respectful fetching:** each CelesTrak query is cached for 2 h (their update interval);
+  after an HTTP 403/429 nothing is sent for 1 h. A worker refreshes TLEs every 6 h.
+- **Pass prediction:** `GET /api/v1/passes?lat=&lon=&alt=&constellation=&days=&min_el=` gives
+  AOS, LOS, time and value of maximum elevation, duration and azimuths for 1-7 days, plus a
+  next-pass countdown. Results are cached in Redis per TLE version, location and parameters.
+- **Ground stations:** CRUD API, plus six seeded stations clearly marked as examples.
+- **Accuracy:** an independent re-implementation agrees with the predictor to within 0.23 s
+  on 20 ISS passes. The external comparison (N2YO / Heavens-Above) is not run yet; see
+  [docs/accuracy-report.md](docs/accuracy-report.md).
+- **Speed:** 7 days x 20 satellites in about 0.4 s uncached, about 10 ms cached.
+
+## Try it
+
+```bash
+docker compose up -d --build
+docker compose exec api python -m app.cli seed-ground-stations
+docker compose exec api python -m app.cli create-constellation "Sateliot" --slug sateliot
+docker compose exec api python -m app.cli add-from-celestrak sateliot --search SATELIOT
+curl "http://127.0.0.1:8000/api/v1/passes?lat=41.39&lon=2.17&alt=50&constellation=sateliot&days=2&min_el=15"
+```
+
+Other CLI commands: `celestrak-search NAME`, `add-from-celestrak SLUG --catnr 25544`,
+`upload-tles SLUG file.tle`, `refresh-tles`. Everything is also available in the API
+(see `/docs`).
 
 ## Quick start (Docker)
 
@@ -69,7 +99,7 @@ docs/       architecture, delay model, accuracy report
 ## Roadmap
 
 1. ✅ Foundation: repo, Docker Compose, FastAPI skeleton, database and migrations, CI
-2. Orbit core: CelesTrak TLE fetch, skyfield pass prediction, ground stations, `/passes`, accuracy validation
+2. ✅ Orbit core: CelesTrak TLE fetch, skyfield pass prediction, ground stations, `/passes`, accuracy validation (external run pending)
 3. Delay and power models
 4. Public planner UI with shareable URLs
 5. Payload designer and C/Python/TypeScript code generation
@@ -85,7 +115,14 @@ docs/       architecture, delay model, accuracy report
 
 ## Known limitations
 
-- Phase 1 only: no planning features yet.
+- No authentication yet (Phase 6): every endpoint, including writes and the CelesTrak search,
+  is open. Keep the stack on `127.0.0.1` until then.
+- Pass accuracy is validated against an independent in-repo implementation only. The external
+  check against N2YO or Heavens-Above still needs to be run (needs an N2YO API key or an
+  exported pass list).
+- SGP4 accuracy itself decreases with TLE age (roughly 1-3 km/day in LEO); stale TLEs are
+  flagged but still used.
+- Alpha-5 catalogue numbers (NORAD IDs of 100000 and above) are not supported yet.
 - In development, if `JWT_SECRET` is empty a random secret is generated at start-up, so tokens do not survive restarts.
 - The Mosquitto config allows anonymous local connections; per-device auth and ACLs arrive in Phase 6.
 - Running the backend natively on Windows: use `python -m app` (or pass

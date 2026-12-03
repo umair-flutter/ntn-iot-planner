@@ -45,6 +45,16 @@ class Settings(BaseSettings):
     celestrak_base_url: str = "https://celestrak.org/NORAD/elements/gp.php"
     tle_refresh_hours: int = Field(default=6, ge=1, le=72)
     tle_stale_days: float = Field(default=3.0, gt=0)
+    # Never re-request the same CelesTrak query within this interval (they update ~2 h).
+    celestrak_min_interval_minutes: int = Field(default=120, ge=30)
+    # After HTTP 403/429 from CelesTrak, send nothing for this long.
+    celestrak_backoff_minutes: int = Field(default=60, ge=5)
+
+    # Pass prediction cache: results are computed from the start of a time bucket so
+    # requests within the same bucket share one cache entry.
+    pass_cache_bucket_s: int = Field(default=600, ge=60)
+    pass_cache_ttl_s: int = Field(default=900, ge=60)
+    pass_max_days: float = Field(default=7.0, gt=0, le=14)
 
     @model_validator(mode="after")
     def _secrets(self) -> Settings:

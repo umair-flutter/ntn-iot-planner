@@ -7,6 +7,7 @@ Run locally:
 from __future__ import annotations
 
 from celery import Celery
+from celery.schedules import schedule
 
 from app.core.config import get_settings
 
@@ -27,6 +28,12 @@ celery_app.conf.update(
     result_serializer="json",
     accept_content=["json"],
     result_expires=3600,
-    # Phase 2 adds: TLE refresh every settings.tle_refresh_hours.
-    beat_schedule={},
+    beat_schedule={
+        "refresh-tles": {
+            "task": "orbit.refresh_tles",
+            "schedule": schedule(run_every=settings.tle_refresh_hours * 3600),
+            # A missed run is simply skipped: the next one fetches the same data.
+            "options": {"expires": settings.tle_refresh_hours * 3600 - 60},
+        },
+    },
 )
