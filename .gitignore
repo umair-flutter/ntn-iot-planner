@@ -40,3 +40,6 @@ frontend/test-results/
 
 # MQTT TLS certificates
 infra/certs/*.pem
+
+# Recorded demo video (scripts/demo-video.mjs)
+/demo-video/
